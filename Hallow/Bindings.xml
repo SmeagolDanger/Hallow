@@ -1,0 +1,6 @@
+<Bindings>
+	<Binding name="CLICK HallowLamp:LeftButton" header="HALLOW" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HallowSealButton:LeftButton" category="ADDONS">
+	</Binding>
+</Bindings>
