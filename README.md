@@ -54,12 +54,12 @@ The old slash commands still work; `/hallow help` lists them. `/hallow status` p
 
 ## Install
 
-Copy the `Hallow` folder (the one containing `Hallow.toc`) to:
+Unzip a release zip (it contains a `Hallow` folder) into:
 
 - Windows: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\`
 - Mac: `/Applications/World of Warcraft/_forever_/Interface/AddOns/`
 
-Or unzip `dist/Hallow-0.3.0.zip` there.
+To build the zip from this repo, run `tools/package.sh`; it writes to `dist/`. On the Mac, `tools/package.sh --install` also copies the addon straight into the Forever AddOns folder.
 
 Restart the game the first time; a `/reload` won't pick up a new addon. After that, a `/reload` is enough to pick up updated files. Hallow loads only on paladins.
 
@@ -83,6 +83,36 @@ Forever uses the Midnight addon rules: during combat, boss fights and PvP matche
 
 It needs LuaJIT (`brew install luajit`).
 
-`python3 tools/make_icon.py` redraws the lantern and gear icons in `Hallow/Media/` (64×64 and 32×32 TGA). It needs Pillow.
+`python3 tools/make_icon.py` redraws the lantern and gear icons in `Media/` (64×64 and 32×32 TGA). It needs Pillow.
 
-Spell IDs in `Hallow/Data.lua` come from the Forever client data (build 1.60.1.70938). Spells not listed there are still recognised by their English names, such as "Blessing of …" and "Seal of …".
+Spell IDs in `Data.lua` come from the Forever client data (build 1.60.1.70938). Spells not listed there are still recognised by their English names, such as "Blessing of …" and "Seal of …".
+
+## Releasing
+
+Releases are built by [BigWigs packager](https://github.com/BigWigsMods/packager), v2.7.0 or later, which maps Interface 16001 to WoW: Forever. `.pkgmeta` lists what's left out of the zip. Pushing a version tag runs `.github/workflows/release.yml`: it runs the tests, builds the zip, attaches it to a GitHub release and uploads it to CurseForge and Wago.
+
+One-time setup:
+
+1. Create the project:
+   - **Wago:** at addons.wago.io. The short project ID is what you need.
+   - **CurseForge:** at authors.curseforge.com, with the Forever game version. The numeric project ID is what you need.
+2. Add the project IDs to `Hallow.toc`:
+   ```
+   ## X-Wago-ID: abcd1234
+   ## X-Curse-Project-ID: 123456
+   ```
+3. Add each site's API token as a repository secret: Settings > Secrets and variables > Actions, named `WAGO_API_TOKEN` and `CF_API_TOKEN`. You can also run `gh secret set WAGO_API_TOKEN`, which asks for the value.
+
+Any site missing its ID or token is skipped. WowUp picks the addon up from Wago (or from CurseForge in the WowUp-CF edition). The `X-Wago-ID` / `X-Curse-Project-ID` lines also let it recognise copies people already installed by hand.
+
+Each release:
+
+1. Add notes to `CHANGELOG.md` and commit.
+2. Tag and push:
+   ```
+   git tag v0.3.1
+   git push origin v0.3.1
+   ```
+   The tag becomes the version shown in game.
+
+Both sites ask for a licence when you create the project. There is no `LICENSE` file yet; add one before the first public release.

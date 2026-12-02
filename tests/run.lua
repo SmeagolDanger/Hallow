@@ -17,7 +17,7 @@ local function boot(setup, db, charDB)
     _G.HallowCharDB = charDB
     local ns = {}
     for _, f in ipairs(FILES) do
-        local chunk = assert(loadfile("Hallow/" .. f))
+        local chunk = assert(loadfile(f))
         chunk("Hallow", ns)
     end
     M.BuildSpellNames(ns)

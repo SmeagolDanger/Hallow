@@ -1,0 +1,12 @@
+# BigWigs packager settings: what goes into the release zip.
+package-as: Hallow
+
+ignore:
+  - tests
+  - tools
+  - dist
+  - README.md
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

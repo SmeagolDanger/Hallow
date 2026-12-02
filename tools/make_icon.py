@@ -167,10 +167,10 @@ def gear():
 
 def main():
     g = gear()
-    g.save(os.path.join(ROOT, "Hallow", "Media", "Gear.tga"), orientation=1, compression=None)
+    g.save(os.path.join(ROOT, "Media", "Gear.tga"), orientation=1, compression=None)
     big = build()
     icon = big.resize((64, 64), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1, percent=60, threshold=2))
-    out = os.path.join(ROOT, "Hallow", "Media", "Lamp.tga")
+    out = os.path.join(ROOT, "Media", "Lamp.tga")
     icon.save(out, orientation=1, compression=None)
     print("wrote", out)
     if len(sys.argv) > 1:

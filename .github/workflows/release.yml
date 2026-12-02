@@ -1,0 +1,36 @@
+# Publishes a release when a version tag is pushed, e.g.:
+#   git tag v0.3.1 && git push origin v0.3.1
+# Uploads go to every site that has both a project ID in Hallow.toc
+# (## X-Curse-Project-ID / ## X-Wago-ID) and a token in this repo's secrets
+# (CF_API_TOKEN / WAGO_API_TOKEN). The zip is always attached to a GitHub release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit
+          luajit tests/run.lua
+
+      # v2.7.0 is the first packager that maps Interface 16xxx to WoW: Forever.
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2.7.0
