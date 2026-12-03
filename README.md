@@ -115,4 +115,6 @@ Each release:
    ```
    The tag becomes the version shown in game.
 
-Both sites ask for a licence when you create the project. There is no `LICENSE` file yet; add one before the first public release.
+## Licence
+
+MIT. See `LICENSE`.
