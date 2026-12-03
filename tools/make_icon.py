@@ -173,6 +173,10 @@ def main():
     out = os.path.join(ROOT, "Media", "Lamp.tga")
     icon.save(out, orientation=1, compression=None)
     print("wrote", out)
+    logo = os.path.join(ROOT, "docs", "logo.png")      # for the Wago / CurseForge project page
+    os.makedirs(os.path.dirname(logo), exist_ok=True)
+    big.convert("RGB").save(logo)
+    print("wrote", logo)
     if len(sys.argv) > 1:
         prev = sys.argv[1]
         os.makedirs(prev, exist_ok=True)

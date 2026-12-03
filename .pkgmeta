@@ -4,6 +4,7 @@ package-as: Hallow
 ignore:
   - tests
   - tools
+  - docs
   - dist
   - README.md
 
