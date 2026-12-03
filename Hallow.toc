@@ -3,6 +3,7 @@
 ## Notes: Paladin buff helper. A lamp by your chat lights up when a blessing, aura, Righteous Fury or seal needs (re)applying, and picks the right blessing for each group member.
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\Hallow\Media\Lamp
+## X-Wago-ID: as3Dfg57
 ## SavedVariables: HallowDB
 ## SavedVariablesPerCharacter: HallowCharDB
 
