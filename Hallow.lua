@@ -5,7 +5,9 @@ local UI = H.UI
 
 BINDING_HEADER_HALLOW = "Hallow"
 _G["BINDING_NAME_CLICK HallowLamp:LeftButton"] = "Cast next suggested buff"
-_G["BINDING_NAME_CLICK HallowSealButton:LeftButton"] = "Cast your seal"
+_G["BINDING_NAME_CLICK HallowSealButton:LeftButton"] = "Cast your seal (lamp button)"
+_G["BINDING_NAME_CLICK HallowSealBar:LeftButton"] = "Cast your seal (seal bar)"
+_G["BINDING_NAME_CLICK HallowTargetButton:LeftButton"] = "Bless your target"
 
 H.DEFAULTS = {
     point = nil,           -- nil = just above the chat box; otherwise { point, "UIParent", relPoint, x, y }
@@ -22,6 +24,8 @@ H.DEFAULTS = {
     idleAlpha = 0.45,      -- lamp opacity when nothing is needed (0 hides it)
     sound = false,
     prio = {},             -- per-class overrides, e.g. prio.WARRIOR = { "KINGS", "MIGHT" }
+    targetButton = true,   -- blessing button above the target frame for friendly players outside your group
+    sealTimer = true,      -- seal bar beside the player frame (replaces the lamp's seal button)
 }
 
 local function Print(msg)
@@ -74,6 +78,7 @@ function H.Tick()
         end
     end
     UI.UpdateVisuals(now)
+    if H.UnitFrames then H.UnitFrames.Update(now) end
 end
 
 ------------------------------------------------------------------------
@@ -126,6 +131,14 @@ end
 
 function handlers.PLAYER_REGEN_DISABLED()
     UI.PrepareCombat()
+    if H.UnitFrames then H.UnitFrames.PrepareCombat() end
+end
+
+function handlers.PLAYER_TARGET_CHANGED()
+    if H.UnitFrames then
+        H.UnitFrames.dirty = true
+        H.UnitFrames.RenderTarget(GetTime())
+    end
 end
 
 function handlers.PLAYER_REGEN_ENABLED()
@@ -184,6 +197,7 @@ local function Start()
     H.RebuildRoster()
     H.MarkAllDirty()
     UI.Create()
+    if H.UnitFrames then H.UnitFrames.Create() end
     if H.Options then H.Options.Register() end
 
     for event in pairs(handlers) do
@@ -234,6 +248,7 @@ local HELP = {
     "/hallow buttons 4  - how many extra targets to show beside the lamp (0 to 10)",
     "/hallow warn 5  - minutes left before your blessings count as expiring",
     "/hallow aura | seal | oath | sound [on|off]  - toggle a reminder",
+    "/hallow target | sealtimer [on|off]  - target blessing button, seal bar beside your player frame",
     "/hallow rf on | off | auto  - Righteous Fury reminder (auto = tank role or recently used)",
     "/hallow greater 3 | on | off  - Greater Blessing when this many of one class need it",
     "/hallow prio warrior kings might  - your own blessing order for a class",
@@ -305,6 +320,11 @@ SlashCmdList.HALLOW = function(msg)
     elseif cmd == "aura" or cmd == "seal" or cmd == "oath" or cmd == "sound" then
         db[cmd] = OnOff(rest, db[cmd])
         Print(cmd .. " " .. (db[cmd] and "on" or "off"))
+    elseif cmd == "target" or cmd == "sealtimer" then
+        local key = (cmd == "target") and "targetButton" or "sealTimer"
+        db[key] = OnOff(rest, db[key])
+        Print(cmd .. " " .. (db[key] and "on" or "off"))
+        if H.UnitFrames then H.UnitFrames.dirty = true end
     elseif cmd == "rf" then
         if rest == "on" or rest == "off" or rest == "auto" then db.rf = rest end
         Print("Righteous Fury reminder: " .. db.rf)

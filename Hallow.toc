@@ -10,5 +10,6 @@
 Data.lua
 Core.lua
 UI.lua
+UnitFrames.lua
 Options.lua
 Hallow.lua

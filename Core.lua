@@ -288,16 +288,11 @@ function H.SourceName(a)
     return src and Safe(Call(UnitName, src)) or nil
 end
 
-function H.ScanUnit(u, restricted)
-    local token = u.isPlayer and "player" or u.unit
-    if not token or not UnitExists(token) then return false end
-    local auras = H.ReadBuffs(token, not restricted)
-    if not auras then
-        if u.isPlayer then H.self.stale = true end
-        return false
-    end
+-- Sort a unit's readable buffs into blessings (by type), our own blessing,
+-- our Oath of Light and (withSelf) our aura / seal / Righteous Fury.
+function H.ParseBuffs(auras, withSelf)
     local blessings, mine, oath = {}, nil, nil
-    local me = u.isPlayer and {} or nil
+    local me = withSelf and {} or nil
     for i = 1, #auras do
         local a = auras[i]
         local e = H.Classify(a.spellId, a.name)
@@ -320,6 +315,18 @@ function H.ScanUnit(u, restricted)
             end
         end
     end
+    return blessings, mine, oath, me
+end
+
+function H.ScanUnit(u, restricted)
+    local token = u.isPlayer and "player" or u.unit
+    if not token or not UnitExists(token) then return false end
+    local auras = H.ReadBuffs(token, not restricted)
+    if not auras then
+        if u.isPlayer then H.self.stale = true end
+        return false
+    end
+    local blessings, mine, oath, me = H.ParseBuffs(auras, u.isPlayer)
     u.blessings, u.mine, u.oath = blessings, mine, oath
     u.scanned, u.dirty = true, false
     if oath then H.char.lastOath = u.guid end
@@ -675,4 +682,55 @@ function H.Signature(list)
             .. ":" .. tostring(a.covers and #a.covers or 0)
     end
     return table.concat(parts, "|")
+end
+
+------------------------------------------------------------------------
+-- Target button: a blessing for the friendly player you have targeted
+-- (outside your group; the lamp already plans for your group)
+------------------------------------------------------------------------
+
+-- The targeted player as a unit record, or nil if they aren't someone to bless.
+function H.TargetInfo()
+    if not UnitExists("target") then return nil end
+    if not Safe(Call(UnitIsPlayer, "target")) then return nil end
+    if not Safe(Call(UnitCanAssist, "player", "target")) then return nil end
+    if Safe(Call(UnitIsDeadOrGhost, "target")) then return nil end
+    if Safe(Call(UnitIsConnected, "target")) == false then return nil end
+    local guid = Safe(UnitGUID("target"))
+    local _, class = UnitClass("target")
+    class = Safe(class)
+    if not guid or not class then return nil end
+    if guid == H.playerGUID or H.units[guid] then return nil end      -- you, or in your group
+    local auras = H.ReadBuffs("target", not H.AurasRestricted())
+    if not auras then return nil end
+    local blessings, mine = H.ParseBuffs(auras, false)
+    return { unit = "target", guid = guid, name = Safe(UnitName("target")) or "?", class = class,
+        role = "NONE", blessings = blessings, mine = mine, scanned = true }
+end
+
+-- What to cast on the target (single blessings only), or nil.
+function H.TargetAction(now)
+    now = now or GetTime()
+    if (HallowDB and HallowDB.targetButton == false) or H.PlayerDead() then return nil end
+    local u = H.TargetInfo()
+    if not u or H.IsSnoozed(u.guid, now) then return nil end
+    local warn = ((HallowDB and HallowDB.warnMinutes) or 5) * 60
+    local function act(kind, key, expires)
+        local k = H.known[key]
+        if not (k and k.single) then return nil end
+        return { kind = kind, key = key, spell = k.single, greater = false, unit = "target", guid = u.guid,
+            name = u.name, class = u.class, expires = expires, snoozeId = u.guid, target = u }
+    end
+    local m = u.mine
+    if m then
+        if m.expires > 0 and (m.expires - now) <= WarnFor(m, warn) then return act("refresh", m.key, m.expires) end
+        return nil
+    end
+    for _, key in ipairs(H.PriorityFor(u)) do
+        if ns.BLESSINGS[key] and not OthersHave(u, key) then
+            local a = act("missing", key)
+            if a then return a end
+        end
+    end
+    return nil
 end

@@ -12,9 +12,10 @@ The lantern stays dim while everything is covered. When something needs casting,
 - **Your own buffs:**
   - your aura (it remembers the one you last used)
   - Righteous Fury, when you're tanking or have used it recently
-  - your seal, during fights or when you target an enemy
   - Oath of Light, if you have the Holy talent
 - **One click per cast.** The lantern always holds the next cast. The rest of the queue sits beside it as small icons with names, and you can click any of them.
+- **Bless people you meet.** Target a friendly player outside your group, and a button above their target frame offers the right blessing for their class. Click it, or bind a key, to buff them as you run past. It skips anyone who already has your blessing, and steps aside during combat.
+- **Seal bar.** A bar the size of your health and mana bars sits just right of your player frame. It drains as your seal runs out and turns red with "No seal" when you're fighting, or have an enemy targeted, without one. Click it to cast your seal.
 - **Range aware.** Out-of-range targets are tinted red, and the lantern picks someone in range first.
 - **Stays quiet** while you're dead. Members who are dead, offline or far away are skipped.
 
@@ -24,7 +25,8 @@ The lantern stays dim while everything is covered. When something needs casting,
 - **Right-click** to snooze that suggestion for 15 minutes.
 - **Drag** the lantern to move everything. You can lock it in settings.
 - **Hover** the lantern and click the small gear to open settings.
-- **Bind a key** to "cast next" under Key Bindings > AddOns > Hallow.
+- **Bind keys** under Key Bindings > AddOns > Hallow: "cast next", "bless your target" and "cast your seal".
+- **Click the seal bar** to cast your seal.
 
 ## Settings
 
@@ -36,8 +38,8 @@ Open them from Options > AddOns > Hallow, with `/hallow`, or with the gear on th
   - how visible it is when everything's up (or hidden completely)
   - a sound when it lights up
   - a 15-second preview to help you place it
-- **Reminders:** turn each one on or off (aura, seal, Righteous Fury and Oath of Light), and choose how early to renew your blessings.
-- **Blessings:** a blessing order for each class, picked from a dropdown, and when to use Greater Blessings.
+- **Reminders:** turn each one on or off (aura, seal, Righteous Fury and Oath of Light), choose the seal bar or a small seal button above the lantern, and choose how early to renew your blessings.
+- **Blessings:** the target button on or off, a blessing order for each class, picked from a dropdown, and when to use Greater Blessings.
 
 Default blessing order:
 
@@ -56,7 +58,7 @@ WoW: Forever doesn't let addons read buffs during combat. Hallow works with that
 - It keeps what it saw before the fight, and the timers keep counting down.
 - Its buttons keep working mid-fight.
 - The suggestions refresh when combat ends.
-- The seal button can still light up mid-fight if the game lets addons see your casts. If it can't tell, it shows `?`.
+- The seal bar keeps counting down mid-fight if the game lets addons see your casts. If it can't tell, it shows `?`.
 
 Every cast needs your click or key press. Hallow never casts on its own.
 

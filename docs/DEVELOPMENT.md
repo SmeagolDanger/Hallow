@@ -11,6 +11,7 @@ The addon lives at the repo root (`Hallow.toc`, the `.lua` files, `Bindings.xml`
 | `Data.lua` | Spell IDs and default blessing orders |
 | `Core.lua` | Buff scanning (secret-value safe) and the blessing planner |
 | `UI.lua` | Lamp, seal button, chips, tooltips, drag, preview |
+| `UnitFrames.lua` | Target blessing button (child of `TargetFrame`, above its health bar) and the seal bar (child of `PlayerFrame`, right of its health/mana bars) |
 | `Options.lua` | Settings page (Blizzard Settings API) |
 | `Hallow.lua` | Saved settings, events, the update loop, slash commands |
 

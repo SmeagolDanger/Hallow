@@ -2,7 +2,7 @@
 package.path = "./tests/?.lua;" .. package.path
 local M = require("mock")
 
-local FILES = { "Data.lua", "Core.lua", "UI.lua", "Options.lua", "Hallow.lua" }
+local FILES = { "Data.lua", "Core.lua", "UI.lua", "UnitFrames.lua", "Options.lua", "Hallow.lua" }
 local passed, failed = 0, 0
 
 local function check(cond, msg)
@@ -213,7 +213,7 @@ do
         m.Know(LOW)
         m.AddUnit("player", paladin({ auras = { DEVO } }))
         m.AddUnit("party1", { name = "Magey", class = "MAGE" })
-    end)
+    end, { sealTimer = false })     -- this test covers the lamp's own seal button
     check(has(actions(ns), "missing:Blessing of Wisdom>Magey"), "mage needs Wisdom before combat")
     local lampSpell = ns.UI.lamp.attrs.spell1
     fire(ns, "PLAYER_REGEN_DISABLED")             -- fires before lockdown
@@ -248,9 +248,10 @@ do
 end
 
 ------------------------------------------------------------------------
-print("6. seal light with an enemy targeted")
+print("6. lamp seal button (seal bar off) with an enemy targeted")
 do
-    local ns = boot(function(m) m.Know(LOW); m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } })) end)
+    local ns = boot(function(m) m.Know(LOW); m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } })) end,
+        { sealTimer = false })
     check(not ns.UI.seal.shown, "no seal button with no target")
     M.target = { hostile = true }
     tick(ns, 0.2)
@@ -315,7 +316,7 @@ do
         m.AddUnit("party1", { name = "Bow", class = "HUNTER" })
         m.AddUnit("party2", { name = "Frost", class = "MAGE" })
         m.AddUnit("party3", { name = "Holy", class = "PRIEST" })
-    end)
+    end, { sealTimer = false })
     check(has(actions(ns), "missing:Blessing of Wisdom>Bow"), "hunter defaults to Wisdom")
     SlashCmdList.HALLOW("prio hunter might wisdom")
     check(has(actions(ns), "missing:Blessing of Might>Bow"), "hunter override to Might")
@@ -492,7 +493,7 @@ end
 print("15. idle opacity 0 hides the lamp, combat brings it back")
 do
     local ns = boot(function(m) m.Know(LOW); m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } })) end,
-        { idleAlpha = 0 })
+        { idleAlpha = 0, sealTimer = false })
     check(not ns.UI.lamp.shown, "idle lamp hidden out of combat (can't be clicked)")
     fire(ns, "PLAYER_REGEN_DISABLED")
     M.lockdown, M.inCombat = true, true
@@ -577,6 +578,132 @@ do
     M.units.player.auras[2] = { id = 20217, mine = true, left = 3000 }
     fire(ns, "UNIT_AURA", "player"); tick(ns)
     check(not has(actions(ns), "missing:Blessing of Kings>Me"), "done once Kings is on you")
+end
+
+------------------------------------------------------------------------
+print("18. blessing button for your target")
+do
+    local KINGS = { 20217 }
+    local ns = boot(function(m)
+        m.Know(LOW); m.Know(KINGS)
+        m.AddUnit("player", paladin({ auras = { DEVO, { id = 20217, mine = true, left = 3000 } } }))
+        m.AddUnit("party1", { name = "Buddy", class = "MAGE", auras = { { id = 19850, mine = true, left = 3000 } } })
+    end)
+    local UF = ns.UnitFrames
+    local b = UF.target
+    check(b and b.parent == TargetFrame and b.secure, "secure button on the target frame")
+    check(b.points[1][1] == "BOTTOMLEFT" and b.points[1][2] == TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer
+        and b.points[1][5] == 20, "sits just above the target's health bar")
+    check(not b.shown, "hidden with no target")
+    check(_G["BINDING_NAME_CLICK HallowTargetButton:LeftButton"] ~= nil, "has a key binding")
+
+    M.target = { name = "Stranger", class = "MAGE", guid = "Player-2-1", auras = {} }
+    fire(ns, "PLAYER_TARGET_CHANGED")
+    check(b.shown and b.attrs.spell1 == "Blessing of Wisdom" and b.attrs.unit1 == "target", "Wisdom for a stranger mage")
+    check(b.what.text == "Wisdom" and b.who.text:find("Stranger", 1, true), "shows the blessing and their name")
+    b:Click("LeftButton", false)
+    check(M.casts[1] and M.casts[1].spell == "Blessing of Wisdom" and M.casts[1].unit == "target", "click casts on your target")
+
+    M.target.auras = { { id = 19850, mine = true, left = 3000 } }
+    tick(ns, 0.2)
+    check(not b.shown, "gone once they have your blessing")
+    M.target.auras = { { id = 19850, source = "other", left = 3000 } }
+    tick(ns, 0.2)
+    check(b.shown and b.attrs.spell1 == "Blessing of Kings", "another paladin's Wisdom: offers Kings")
+    M.target = { name = "Swordy", class = "WARRIOR", guid = "Player-2-2", auras = {} }
+    fire(ns, "PLAYER_TARGET_CHANGED")
+    check(b.attrs.spell1 == "Blessing of Might", "Might for a warrior")
+    M.target.auras = { { id = 19835, mine = true, left = 200, dur = 3600 } }
+    tick(ns, 0.2)
+    check(b.shown and b.action.kind == "refresh" and b.who.text:find("3m left", 1, true), "renews yours when it's running out")
+
+    M.target = M.units.party1
+    fire(ns, "PLAYER_TARGET_CHANGED")
+    check(not b.shown, "group members are the lamp's job")
+    M.target = { hostile = true }
+    fire(ns, "PLAYER_TARGET_CHANGED")
+    check(not b.shown, "nothing for an enemy")
+    M.target = { name = "Npc", class = "PALADIN", guid = "Creature-1", npc = true, auras = {} }
+    fire(ns, "PLAYER_TARGET_CHANGED")
+    check(not b.shown, "nothing for NPCs")
+
+    -- combat: taken away before lockdown, back afterwards
+    M.target = { name = "Stranger", class = "MAGE", guid = "Player-2-1", auras = {} }
+    fire(ns, "PLAYER_TARGET_CHANGED")
+    check(b.shown, "shown before combat")
+    fire(ns, "PLAYER_REGEN_DISABLED")
+    check(not b.shown and b.attrs.type1 == nil, "hidden and disarmed as combat starts")
+    M.lockdown, M.inCombat, M.restricted = true, true, true
+    local ok, err = pcall(function()
+        M.target = { name = "Other", class = "ROGUE", guid = "Player-2-3", auras = {} }
+        fire(ns, "PLAYER_TARGET_CHANGED")
+        for _ = 1, 5 do tick(ns, 0.2) end
+    end)
+    check(ok, "changing target in combat is safe: " .. tostring(err))
+    check(not b.shown, "stays hidden in combat")
+    M.lockdown, M.inCombat, M.restricted = false, false, false
+    fire(ns, "PLAYER_REGEN_ENABLED"); tick(ns, 0.2)
+    check(b.shown and b.attrs.spell1 == "Blessing of Might", "back after combat for the new target")
+
+    b:Click("RightButton", false)
+    tick(ns, 0.2)
+    check(not b.shown, "right-click skips this player")
+    M.target = { name = "Stranger", class = "MAGE", guid = "Player-2-1", auras = {} }
+    fire(ns, "PLAYER_TARGET_CHANGED")
+    check(b.shown, "other players still offered")
+    M.settings.HALLOW_TARGETBUTTON.set(false)
+    tick(ns, 0.2)
+    check(not b.shown, "setting turns it off")
+end
+
+------------------------------------------------------------------------
+print("19. seal bar beside your player frame")
+do
+    local ns = boot(function(m)
+        m.Know(LOW)
+        m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } }))
+    end)
+    local b = ns.UnitFrames.seal
+    check(b and b.parent == PlayerFrame and b.secure, "secure bar on the player frame")
+    local p = b.points[1]
+    check(p[1] == "TOPLEFT" and p[2] == PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer
+        and p[3] == "TOPRIGHT" and p[4] == 31 and p[5] == 0, "level with your health bar, right of the frame")
+    check(not ns.UI.seal.shown and not ns.UI.seal.enabled, "the lamp's seal button steps aside")
+    check(b.attrs.type1 == "spell" and b.attrs.spell1 == "Seal of Righteousness" and b.attrs.unit1 == "player", "click casts your seal")
+    check(not b.shown, "hidden with no seal and nothing to fight")
+
+    M.units.player.auras[3] = { id = 20287, mine = true, left = 30, dur = 30 }
+    fire(ns, "UNIT_AURA", "player"); tick(ns, 0.2)
+    check(b.shown and b.left.text == "30" and b.name.text == "Righteousness", "counts down: " .. tostring(b.left.text))
+    check(b.bar.value and b.bar.value > 0.99, "bar full at the start")
+    tick(ns, 26)
+    check(b.left.text == "4" and b.bar.value < 0.15, "drains: " .. tostring(b.left.text) .. " " .. tostring(b.bar.value))
+    M.units.player.auras[3] = nil          -- the seal buff falls off
+    fire(ns, "UNIT_AURA", "player"); tick(ns, 5)
+    check(not b.shown, "hidden when it runs out and nothing needs it")
+    M.target = { hostile = true }; tick(ns, 0.2)
+    check(b.shown and b.left.text == "!" and b.name.text:find("No seal", 1, true), "warns: no seal with an enemy targeted")
+
+    fire(ns, "PLAYER_REGEN_DISABLED")
+    check(b.shown, "shown as combat starts")
+    M.lockdown, M.inCombat, M.restricted = true, true, true
+    local ok, err = pcall(function()
+        fire(ns, "UNIT_AURA", M.SECRET); tick(ns, 0.2)
+    end)
+    check(ok, "combat update is safe: " .. tostring(err))
+    check(b.left.text == "?", "shows ? when combat hides your buffs")
+    fire(ns, "UNIT_SPELLCAST_SUCCEEDED", "player", "c", 21082); tick(ns, 0.2)
+    check(b.left.text == "30" and b.name.text == "Crusader", "a seen seal cast restarts it in combat")
+    tick(ns, 31)
+    check(b.shown and b.left.text == "!" and b.alpha == 1, "runs out mid-fight: red warning")
+    M.lockdown, M.inCombat, M.restricted = false, false, false
+    M.target = nil
+    fire(ns, "PLAYER_REGEN_ENABLED"); tick(ns, 0.2)
+    check(not b.shown, "goes away after the fight")
+    check(b.attrs.spell1 == "Seal of the Crusader", "click now casts the seal you used")
+    SlashCmdList.HALLOW("sealtimer off"); tick(ns, 0.2)
+    M.target = { hostile = true }; tick(ns, 0.2)
+    check(not b.shown and ns.UI.seal.shown, "off: the lamp's seal button comes back")
 end
 
 print(string.format("\n%d passed, %d failed", passed, failed))

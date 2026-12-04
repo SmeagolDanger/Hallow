@@ -30,6 +30,7 @@ local CLASSES = {
 local function Changed()
     H.changed = true
     if H.UI then H.UI.pending = true end
+    if H.UnitFrames then H.UnitFrames.dirty = true end
     if not InCombatLockdown() and H.Tick and H.UI and H.UI.lamp then H.Tick() end
 end
 O.Changed = Changed
@@ -144,12 +145,18 @@ function O.Register()
         function(v) HallowDB.rf = v end,
         { { "auto", "When tanking or recently used" }, { "on", "Always" }, { "off", "Never" } })
     Check("oath", "Oath of Light", "Holy talent: keeps it on your last Oath target or the group's tank.")
+    Check("sealTimer", "Seal bar beside your player frame",
+        "A bar the size of your health and mana bars, just right of your player frame. It drains as your seal runs out, "
+            .. "warns when you're fighting without one, and casts your seal when clicked. When off, a small seal button sits above the lamp instead.")
     Slider("warnMinutes", "Renew your blessings with", 1, 30, 1,
         function(v) return v .. " min left" end,
         "Your blessings count as running out when this much time is left (or a quarter of a short buff).")
 
     ------------------------------------------------------------------
     Header("Blessings")
+    Check("targetButton", "Blessing button for your target",
+        "When you target a friendly player outside your group, a button above their target frame offers the "
+            .. "blessing to give them. It hides during combat.")
     Choice("HALLOW_GREATER", "Greater Blessings", tostring(D.greaterMin),
         function() return tostring(HallowDB.greaterMin or 3) end,
         function(v) HallowDB.greaterMin = tonumber(v) or 3 end,

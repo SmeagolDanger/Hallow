@@ -167,6 +167,8 @@ local function Arm(b, action)
     end
 end
 
+UI.Arm, UI.Text, UI.Colored, UI.ClassColor, UI.AddGlow = Arm, Text, Colored, ClassColor, AddGlow
+
 local function SetTimer(fs, expires, now)
     if expires and expires > 0 then
         local left = expires - now
@@ -194,6 +196,8 @@ local function BlessingSummary(u, now)
     if #parts == 0 then return "|cffff6060none|r" end
     return table.concat(parts, ", ")
 end
+
+UI.BlessingSummary = BlessingSummary
 
 local function Headline(a, now)
     if a.what == "aura" then return "You have no aura on." end
@@ -523,7 +527,9 @@ function UI.Render(list)
     lamp.icon:SetTexture((top and H.SpellIcon(top.spell)) or IDLE_ICON)
 
     local seal = UI.seal
-    seal.enabled = (db.seal ~= false) and H.knowsAnySeal or false
+    -- The seal bar beside the player frame replaces this button when it's on.
+    local bar = H.UnitFrames and H.UnitFrames.SealBarEnabled and H.UnitFrames.SealBarEnabled()
+    seal.enabled = (db.seal ~= false) and H.knowsAnySeal and not bar or false
     if seal.enabled then
         local spell = H.SealSpell()
         seal.spell = spell

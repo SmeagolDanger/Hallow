@@ -96,6 +96,9 @@ function Obj:GetLeft() return self.left end
 function Obj:GetFrameLevel() return self.level or 1 end
 function Obj:SetFrameLevel(l) self.level = l end
 function Obj:IsMouseOver() return self.mouseOver or false end
+function Obj:SetValue(v) self.value = v end
+function Obj:GetValue() return self.value end
+function Obj:GetStringWidth() return self.stringWidth or (#(self.text or "") * 6) end
 function Obj:GetTop() return self.top end
 function Obj:StartMoving() self.isMoving = true end
 function Obj:StopMovingOrSizing() self.isMoving = false end
@@ -184,6 +187,15 @@ function M.Install()
     _G.UIParent = New("Frame", "UIParent")
     _G.ChatFrame1 = New("Frame", "ChatFrame1")
     ChatFrame1.left, ChatFrame1.top = 35, 300
+    -- Blizzard's player and target frames (Mainline layout used by Forever)
+    _G.PlayerFrame = New("Button", "PlayerFrame")
+    PlayerFrame.secure = true
+    PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = New("Frame") } }
+    _G.PlayerName = New("FontString", "PlayerName")
+    PlayerName.text = "Gruesomedeath"
+    _G.TargetFrame = New("Button", "TargetFrame")
+    TargetFrame.secure = true
+    TargetFrame.TargetFrameContent = { TargetFrameContentMain = { HealthBarsContainer = New("Frame") } }
     _G.GameTooltip = New("GameTooltip", "GameTooltip")
     GameTooltip.lines = {}
     GameTooltip.AddLine = function(self, t) table.insert(self.lines, tostring(t)) end
@@ -230,6 +242,7 @@ function M.Install()
     _G.CreateSettingsButtonInitializer = function(name, text, onClick) return { button = name, text = text, onClick = onClick } end
 
     local function U(token)
+        if token == "target" then return (M.target and M.target.guid) and M.target or nil end
         if token == "player" and M.raid then
             for t, u in pairs(M.units) do if u.isPlayer then return u end end
         end
@@ -249,6 +262,8 @@ function M.Install()
     _G.UnitIsUnit = function(a, b) local x, y = U(a), U(b); return x ~= nil and x == y end
     _G.UnitAffectingCombat = function() return M.inCombat end
     _G.UnitCanAttack = function(_, t) return t == "target" and M.target and M.target.hostile or false end
+    _G.UnitCanAssist = function(_, t) local u = U(t); return u ~= nil and not u.hostile end
+    _G.UnitIsPlayer = function(t) local u = U(t); return u ~= nil and (u.npc ~= true) end
     _G.UnitInRange = function(t) local u = U(t); return u and u.range ~= false end
     _G.IsInRaid = function() return M.raid end
     _G.GetNumGroupMembers = function()

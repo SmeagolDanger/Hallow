@@ -3,4 +3,8 @@
 	</Binding>
 	<Binding name="CLICK HallowSealButton:LeftButton" category="ADDONS">
 	</Binding>
+	<Binding name="CLICK HallowTargetButton:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HallowSealBar:LeftButton" category="ADDONS">
+	</Binding>
 </Bindings>
