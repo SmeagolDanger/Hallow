@@ -14,10 +14,12 @@ The lantern stays dim while everything is covered. When something needs casting,
   - Righteous Fury, when you're tanking or have used it recently
   - Oath of Light, if you have the Holy talent
 - **One click per cast.** The lantern always holds the next cast. The rest of the queue sits beside it as small icons with names, and you can click any of them.
-- **Bless people you meet.** Target a friendly player outside your group, and a button above their target frame offers the right blessing for their class. Click it, or bind a key, to buff them as you run past. It skips anyone who already has your blessing, and steps aside during combat.
+- **Bless people you meet.** Target a friendly player outside your group, and a button above their target frame offers a blessing. Click it, or bind a key, to buff them as you run past. It skips whatever they already have and offers the next blessing in their class's order. If your own blessing on them isn't the best choice, it offers to swap it. It steps aside during combat.
 - **Seal bar.** A bar the size of your health and mana bars sits just right of your player frame. It drains as your seal runs out and turns red with "No seal" when you're fighting, or have an enemy targeted, without one. Click it to cast your seal.
 - **Range aware.** Out-of-range targets are tinted red, and the lantern picks someone in range first.
-- **Stays quiet** while you're dead. Members who are dead, offline or far away are skipped.
+- **Resurrects after a wipe.** Out of combat, the lantern offers Redemption on dead group members, healers first, then tanks. It skips anyone already being resurrected.
+- **Watches your Symbol of Kings.** With Greater Blessings, the lantern shows how many you have left, and warns under the lantern and in chat when you're running low.
+- **Stays quiet** while you're dead. Members who are offline or far away are skipped.
 
 ## How to use it
 
@@ -38,8 +40,8 @@ Open them from Options > AddOns > Hallow, with `/hallow`, or with the gear on th
   - how visible it is when everything's up (or hidden completely)
   - a sound when it lights up
   - a 15-second preview to help you place it
-- **Reminders:** turn each one on or off (aura, seal, Righteous Fury and Oath of Light), choose the seal bar or a small seal button above the lantern, and choose how early to renew your blessings.
-- **Blessings:** the target button on or off, a blessing order for each class, picked from a dropdown, and when to use Greater Blessings.
+- **Reminders:** turn each one on or off (aura, seal, Righteous Fury, Oath of Light and resurrect), choose the seal bar or a small seal button above the lantern, and choose how early to renew your blessings.
+- **Blessings:** the target button on or off, a blessing order for each class, picked from a dropdown, when to use Greater Blessings, and when to warn about Symbol of Kings.
 
 Default blessing order:
 

@@ -706,5 +706,157 @@ do
     check(not b.shown and ns.UI.seal.shown, "off: the lamp's seal button comes back")
 end
 
+------------------------------------------------------------------------
+print("20. target button: next blessing in their class order")
+do
+    local ns = boot(function(m)
+        m.Know(LOW); m.Know({ 20217 })
+        m.AddUnit("player", paladin({ auras = { DEVO, { id = 20217, mine = true, left = 3000 } } }))
+    end)
+    local b = ns.UnitFrames.target
+    local function target(class, auras)
+        M.target = { name = "Someone", class = class, guid = "Player-3-" .. class .. #auras, auras = auras }
+        fire(ns, "PLAYER_TARGET_CHANGED")
+        return b.shown and b.attrs.spell1 or nil
+    end
+    local OTHER_MIGHT = { id = 19838, source = "other", left = 3000 }
+    local OTHER_KINGS = { id = 20217, source = "other", left = 3000 }
+    local OTHER_WIS = { id = 19854, source = "other", left = 3000 }
+    check(target("WARRIOR", {}) == "Blessing of Might", "warrior: Might first")
+    check(target("WARRIOR", { OTHER_MIGHT }) == "Blessing of Kings", "warrior with Might: Kings next")
+    check(target("WARRIOR", { OTHER_MIGHT, OTHER_KINGS }) == nil, "warrior with both: nothing useful left (no Wisdom for rage users)")
+    check(target("PALADIN", { OTHER_KINGS }) == "Blessing of Might", "paladin with Kings: Might next")
+    check(target("PALADIN", { OTHER_KINGS, OTHER_MIGHT }) == "Blessing of Wisdom", "paladin with Kings and Might: Wisdom")
+    check(target("PRIEST", { OTHER_WIS }) == "Blessing of Kings", "priest with Wisdom: Kings next")
+    check(target("HUNTER", { OTHER_WIS, OTHER_KINGS }) == "Blessing of Might", "hunter with Wisdom and Kings: Might")
+
+    -- one of yours that isn't the best: offer to swap
+    local spell = target("WARRIOR", { { id = 19850, mine = true, left = 3000 } })
+    check(spell == "Blessing of Might" and b.action.kind == "upgrade" and b.action.replaces == "WISDOM",
+        "your Wisdom on a warrior: swap for Might")
+    check(b.who.text:find("replaces your Wisdom", 1, true) ~= nil, "says what it replaces")
+    spell = target("WARRIOR", { { id = 19835, mine = true, left = 3000 }, OTHER_MIGHT })
+    check(spell == "Blessing of Kings" and b.action.kind == "upgrade", "your Might is redundant with another paladin's: Kings instead")
+    check(target("WARRIOR", { { id = 19835, mine = true, left = 3000 } }) == nil, "your Might on a warrior: already right")
+    check(target("WARRIOR", { { id = 19850, mine = true, left = 100 }, OTHER_MIGHT, OTHER_KINGS }) == nil,
+        "nothing better and yours is useless for them: don't renew it")
+
+    -- your own order from settings
+    M.settings.HALLOW_PRIO_WARRIOR.set("KINGS,MIGHT,WISDOM")
+    check(target("WARRIOR", {}) == "Blessing of Kings", "custom order: Kings first")
+    check(target("WARRIOR", { OTHER_KINGS }) == "Blessing of Might", "custom order: Might next")
+    check(target("WARRIOR", { OTHER_KINGS, OTHER_MIGHT }) == "Blessing of Wisdom", "custom order: Wisdom last")
+end
+
+------------------------------------------------------------------------
+print("21. resurrect dead group members")
+do
+    local ns = boot(function(m)
+        m.Know(LOW); m.Know({ 7328, 10322 })
+        m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } }))
+        m.AddUnit("party1", { name = "Stab", class = "ROGUE", dead = true })
+        m.AddUnit("party2", { name = "Heals", class = "PRIEST", role = "HEALER", dead = true })
+        m.AddUnit("party3", { name = "Tank", class = "WARRIOR", role = "TANK", dead = true })
+        m.AddUnit("party4", { name = "Magey", class = "MAGE" })
+    end)
+    local a = actions(ns)
+    check(a[1] == "rez:Redemption>Heals" and a[2] == "rez:Redemption>Tank" and a[3] == "rez:Redemption>Stab",
+        "rez first, healer then tank then the rest: " .. table.concat(a, ", "))
+    check(a[4] == "missing:Blessing of Wisdom>Magey", "then blessings for the living")
+    check(ns.UI.lamp.attrs.spell1 == "Redemption" and ns.UI.lamp.attrs.unit1 == "party2", "lamp: rez the healer")
+    check(ns.UI.lamp.what.text == "Redemption" and ns.UI.lamp.who.text:find("Heals", 1, true), "caption names them")
+
+    M.units.party2.incomingRez = true
+    tick(ns)
+    check(not has(actions(ns), "rez:Redemption>Heals"), "someone else is already resurrecting the healer")
+
+    -- we resurrect the rogue: not offered again while they decide
+    fire(ns, "UNIT_SPELLCAST_SENT", "player", "Stab", "cast-9", 10322)
+    fire(ns, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast-9", 10322)
+    tick(ns)
+    check(not has(actions(ns), "rez:Redemption>Stab"), "just resurrected: waiting for them to accept")
+    tick(ns, 61)
+    check(has(actions(ns), "rez:Redemption>Stab"), "offered again if they let it expire")
+    M.units.party1.dead = false
+    tick(ns)
+    check(not has(actions(ns), "rez:Redemption>Stab"), "gone once they're alive")
+
+    M.units.party3.offline = true
+    tick(ns)
+    check(not has(actions(ns), "rez:Redemption>Tank"), "skip offline players")
+
+    local ok, err = pcall(function()
+        fire(ns, "PLAYER_REGEN_DISABLED")
+        M.lockdown, M.inCombat, M.restricted = true, true, true
+        fire(ns, "UNIT_SPELLCAST_SENT", M.SECRET, M.SECRET, M.SECRET, M.SECRET)
+        fire(ns, "UNIT_SPELLCAST_SUCCEEDED", M.SECRET, M.SECRET, M.SECRET)
+        tick(ns, 0.2)
+        M.lockdown, M.inCombat, M.restricted = false, false, false
+        fire(ns, "PLAYER_REGEN_ENABLED")
+    end)
+    check(ok, "hidden cast events in combat are safe: " .. tostring(err))
+
+    M.units.party3.offline = false
+    M.units.player.dead = true
+    check(#actions(ns) == 0, "nothing while you're dead yourself")
+    M.units.player.dead = false
+    SlashCmdList.HALLOW("rez off")
+    check(not has(actions(ns), "rez:Redemption>Tank"), "can be turned off")
+    M.settings.HALLOW_REZ.set(true)
+    check(has(actions(ns), "rez:Redemption>Tank"), "settings checkbox turns it back on")
+
+    local ns2 = boot(function(m)
+        m.Know(LOW)
+        m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } }))
+        m.AddUnit("party1", { name = "Stab", class = "ROGUE", dead = true })
+    end)
+    check(#actions(ns2) == 0, "no Redemption trained yet: nothing offered")
+end
+
+------------------------------------------------------------------------
+print("22. Symbol of Kings")
+do
+    local ns = boot(function(m)
+        m.Know(SIXTY); m.items[21177] = 12
+        m.AddUnit("player", paladin({ auras = { { id = 10293, mine = true, dur = 0 }, { id = 25291, mine = true, left = 3000 } } }))
+        for i = 1, 3 do m.AddUnit("party" .. i, { name = "Mage" .. i, class = "MAGE" }) end
+    end)
+    local lamp = ns.UI.lamp
+    local badge = lamp.reagent
+    check(not badge.shown, "no badge with plenty")
+    check(lamp.what.text:find("Greater Wisdom", 1, true) and lamp.what.text:find("12 symbols", 1, true),
+        "lamp shows the count with a Greater Blessing: " .. lamp.what.text)
+    lamp:GetScript("OnEnter")(lamp)
+    check(table.concat(GameTooltip.lines, "\n"):find("Symbol of Kings | 12", 1, true), "tooltip shows the count")
+
+    M.chat = {}
+    M.items[21177] = 10
+    fire(ns, "BAG_UPDATE_DELAYED"); tick(ns, 0.2)
+    check(badge.shown and badge.text.text == "10", "badge at the warning level")
+    check(M.chat[1] and M.chat[1]:find("running low: 10 left", 1, true), "one chat note: " .. tostring(M.chat[1]))
+    M.items[21177] = 9
+    fire(ns, "BAG_UPDATE_DELAYED"); tick(ns, 0.2)
+    check(#M.chat == 1 and badge.text.text == "9", "no repeat note while low")
+    M.items[21177] = 0
+    fire(ns, "BAG_UPDATE_DELAYED"); tick(ns, 1.1)
+    check(badge.text.text == "0" and M.chat[2] and M.chat[2]:find("out of Symbol of Kings", 1, true), "out: says so")
+    check(not ns.UI.lamp.what.text:find("Greater", 1, true), "Greater Blessings pause at 0")
+    M.items[21177] = 40
+    fire(ns, "BAG_UPDATE_DELAYED"); tick(ns, 0.2)
+    check(not badge.shown, "restocked: badge gone")
+    M.settings.HALLOW_REAGENTWARN.set(0)
+    M.items[21177] = 2; tick(ns, 0.2)
+    check(not badge.shown, "warning level 0: never")
+    M.settings.HALLOW_REAGENTWARN.set(10)
+    SlashCmdList.HALLOW("greater off"); tick(ns, 0.2)
+    check(not badge.shown, "Greater Blessings off: reagents don't matter")
+
+    local ns2 = boot(function(m)
+        m.Know(LOW)
+        m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } }))
+    end)
+    check(not ns2.UI.lamp.reagent.shown, "no Greater Blessings trained: no badge")
+end
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

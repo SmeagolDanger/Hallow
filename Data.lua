@@ -95,6 +95,9 @@ ns.DEFAULT_SEAL = 20154                              -- Seal of Righteousness
 ns.RIGHTEOUS_FURY = 25780
 ns.OATH_OF_LIGHT = 1328548                           -- Holy talent (Forever): 5 min on one ally
 ns.SYMBOL_OF_KINGS = 21177                           -- reagent for Greater Blessings
+ns.SYMBOL_OF_KINGS_ICON = 134471
+ns.REDEMPTION = { 7328, 10322, 10324, 20772, 20773 } -- ranks, lowest first
+ns.REZ_ACCEPT_SECONDS = 60                           -- how long a resurrect offer waits for the player
 
 -- English fallbacks for spells whose IDs are not listed above.
 ns.NAME_PATTERNS = {

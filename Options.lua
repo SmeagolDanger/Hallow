@@ -145,6 +145,9 @@ function O.Register()
         function(v) HallowDB.rf = v end,
         { { "auto", "When tanking or recently used" }, { "on", "Always" }, { "off", "Never" } })
     Check("oath", "Oath of Light", "Holy talent: keeps it on your last Oath target or the group's tank.")
+    Check("rez", "Resurrect dead group members",
+        "Out of combat, the lantern offers Redemption on dead group members, healers first. "
+            .. "It skips anyone already being resurrected, and anyone you just resurrected while they decide.")
     Check("sealTimer", "Seal bar beside your player frame",
         "A bar the size of your health and mana bars, just right of your player frame. It drains as your seal runs out, "
             .. "warns when you're fighting without one, and casts your seal when clicked. When off, a small seal button sits above the lamp instead.")
@@ -157,6 +160,9 @@ function O.Register()
     Check("targetButton", "Blessing button for your target",
         "When you target a friendly player outside your group, a button above their target frame offers the "
             .. "blessing to give them. It hides during combat.")
+    Slider("reagentWarn", "Warn when Symbol of Kings is at", 0, 50, 1,
+        function(v) return v == 0 and "Never" or (v .. " or fewer") end,
+        "Only if you use Greater Blessings. Shows the count under the lantern and says so in chat once you drop to this many.")
     Choice("HALLOW_GREATER", "Greater Blessings", tostring(D.greaterMin),
         function() return tostring(HallowDB.greaterMin or 3) end,
         function(v) HallowDB.greaterMin = tonumber(v) or 3 end,

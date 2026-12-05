@@ -56,6 +56,7 @@ function M.BuildSpellNames(ns)
     nameAll({ 20375, 20915, 20918, 20919, 20920 }, "Seal of Command")
     M.spellNames[25780] = "Righteous Fury"
     M.spellNames[1328548] = "Oath of Light"
+    nameAll({ 7328, 10322, 10324, 20772, 20773 }, "Redemption")
 end
 
 ------------------------------------------------------------------------
@@ -262,6 +263,7 @@ function M.Install()
     _G.UnitIsUnit = function(a, b) local x, y = U(a), U(b); return x ~= nil and x == y end
     _G.UnitAffectingCombat = function() return M.inCombat end
     _G.UnitCanAttack = function(_, t) return t == "target" and M.target and M.target.hostile or false end
+    _G.UnitHasIncomingResurrection = function(t) local u = U(t); return u ~= nil and u.incomingRez == true end
     _G.UnitCanAssist = function(_, t) local u = U(t); return u ~= nil and not u.hostile end
     _G.UnitIsPlayer = function(t) local u = U(t); return u ~= nil and (u.npc ~= true) end
     _G.UnitInRange = function(t) local u = U(t); return u and u.range ~= false end

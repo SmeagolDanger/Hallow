@@ -1,5 +1,11 @@
 # Hallow
 
+## 0.5.0
+
+- Resurrect: out of combat, the lantern offers Redemption on dead group members, healers first, then tanks. It skips anyone already being resurrected, and anyone you just resurrected while they decide (60 seconds).
+- Symbol of Kings: when you use Greater Blessings, the count shows beside Greater suggestions and in the lantern's tooltip. A badge under the lantern and a chat note warn when you're down to 10 (adjustable), and again at 0.
+- Target button follows each class's blessing order more closely: it skips whatever the player already has and offers the next one, and if your own blessing on them isn't the best choice (say Wisdom on a warrior, or Might another paladin already gave), it offers to swap it.
+
 ## 0.4.0
 
 - Blessing button for your target: target a friendly player outside your group and a button above their target frame offers the right blessing. Click it or bind a key ("Bless your target").

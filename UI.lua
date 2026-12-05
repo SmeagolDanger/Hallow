@@ -201,6 +201,7 @@ UI.BlessingSummary = BlessingSummary
 
 local function Headline(a, now)
     if a.what == "aura" then return "You have no aura on." end
+    if a.what == "rez" then return Colored(a.name, a.class) .. " is dead." end
     if a.what == "rf" then
         if a.expires and a.expires > 0 then return "Righteous Fury ends in " .. FormatTime(a.expires - now) .. "." end
         return "Righteous Fury is off."
@@ -252,7 +253,7 @@ function UI.ShowActionTooltip(b)
     tt:AddLine(a.spell or "?", 1, 0.82, 0)
     tt:AddLine(Headline(a, now), 1, 1, 1, true)
     local u = a.guid and H.units[a.guid]
-    if u and a.what ~= "oath" and not (a.covers and #a.covers > 1) then
+    if u and a.what ~= "oath" and a.what ~= "rez" and not (a.covers and #a.covers > 1) then
         tt:AddLine("Has: " .. BlessingSummary(u, now), 0.8, 0.8, 0.8, true)
     end
     if not H.InRange(a.spell, a.unit) then tt:AddLine("Out of range.", 1, 0.3, 0.3) end
@@ -288,6 +289,11 @@ function UI.ShowLampTooltip(b)
             if u.scanned and not H.Eligible(u) then status = status .. " |cff888888(away)|r" end
             tt:AddDoubleLine(u.isPlayer and "You" or (u.name or "?"), status, r, g, bl, 0.85, 0.85, 0.85)
         end
+    end
+    if H.UsesGreater() then
+        local n = H.Reagents()
+        local low = n <= (HallowDB.reagentWarn or 0)
+        tt:AddDoubleLine("Symbol of Kings", tostring(n), 0.7, 0.7, 0.7, low and 1 or 1, low and 0.35 or 1, low and 0.3 or 1)
     end
     tt:AddLine("/hallow for options", 0.5, 0.5, 0.5)
     tt:Show()
@@ -413,6 +419,19 @@ function UI.Create()
     lamp.who:SetPoint("TOPLEFT", lamp, "TOPRIGHT", GAP, -4)
     lamp.what = Text(lamp, "GameFontDisableSmall", CAPTION_W)
     lamp.what:SetPoint("TOPLEFT", lamp.who, "BOTTOMLEFT", 0, -3)
+
+    -- Symbol of Kings badge under the lamp, shown when you're running low.
+    local reagent = CreateFrame("Frame", nil, lamp)
+    reagent:SetSize(44, 14)
+    reagent:SetPoint("TOP", lamp, "BOTTOM", 0, -2)
+    reagent.icon = reagent:CreateTexture(nil, "ARTWORK")
+    reagent.icon:SetSize(13, 13)
+    reagent.icon:SetPoint("LEFT")
+    reagent.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    reagent.text = reagent:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    reagent.text:SetPoint("LEFT", reagent.icon, "RIGHT", 3, 0)
+    reagent:Hide()
+    lamp.reagent = reagent
 
     local unlocked = lamp:CreateTexture(nil, "OVERLAY")
     unlocked:SetPoint("TOPLEFT", -3, 3)
@@ -602,6 +621,38 @@ function UI.EndCombat()
     UI.combat = false
 end
 
+-- Symbol of Kings: badge under the lamp when low, and one chat note each
+-- time you drop to the warning level (and again at 0).
+function UI.UpdateReagents()
+    local badge = UI.lamp.reagent
+    local warnAt = HallowDB.reagentWarn or 0
+    if not H.UsesGreater() or warnAt <= 0 then
+        if badge:IsShown() then badge:Hide() end
+        UI.lastReagents = nil
+        return
+    end
+    local n = H.Reagents()
+    if n <= warnAt then
+        if not badge.icon:GetTexture() then
+            badge.icon:SetTexture(H.Safe(H.Call(C_Item and C_Item.GetItemIconByID, ns.SYMBOL_OF_KINGS)) or ns.SYMBOL_OF_KINGS_ICON)
+        end
+        badge.text:SetText(tostring(n))
+        if n == 0 then badge.text:SetTextColor(1, 0.3, 0.3) else badge.text:SetTextColor(1, 0.82, 0) end
+        if not badge:IsShown() then badge:Show() end
+    elseif badge:IsShown() then
+        badge:Hide()
+    end
+    local last = UI.lastReagents
+    if last and n < last then
+        if n == 0 then
+            H.Print("out of Symbol of Kings. Greater Blessings are paused until you restock.")
+        elseif last > warnAt and n <= warnAt then
+            H.Print(string.format("Symbol of Kings is running low: %d left.", n))
+        end
+    end
+    UI.lastReagents = n
+end
+
 local function PlayAlert()
     local kit = SOUNDKIT and (SOUNDKIT.ALARM_CLOCK_WARNING_3 or SOUNDKIT.RAID_WARNING)
     if kit then pcall(PlaySound, kit, "Master") end
@@ -663,6 +714,7 @@ function UI.UpdateVisuals(now)
         lamp.icon:SetVertexColor(1, inRange and 1 or 0.35, inRange and 1 or 0.35)
         lamp.who:SetText(UI.WhoText(top))
         local what = UI.ShortSpell(top)
+        if top.greater and not top.demo then what = what .. "  |cff9d9d9d(" .. H.Reagents() .. " symbols)|r" end
         if top.expires and top.expires > 0 then what = what .. "  " .. FormatTime(top.expires - now) end
         if not inRange then what = what .. "  |cffff5050(far)|r" end
         lamp.what:SetText(what)
@@ -688,6 +740,7 @@ function UI.UpdateVisuals(now)
 
     if lit and not UI.wasLit and db.sound then PlayAlert() end
     UI.wasLit = lit
+    UI.UpdateReagents()
 
     local idleHidden = (db.idleAlpha or 0.45) <= 0
     UpdateShown(lit or preview or not idleHidden or fighting,

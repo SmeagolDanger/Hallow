@@ -25,6 +25,8 @@ H.DEFAULTS = {
     sound = false,
     prio = {},             -- per-class overrides, e.g. prio.WARRIOR = { "KINGS", "MIGHT" }
     targetButton = true,   -- blessing button above the target frame for friendly players outside your group
+    rez = true,            -- offer Redemption on dead group members out of combat
+    reagentWarn = 10,      -- warn when Symbol of Kings is at or below this (0 = never); only if you use Greater Blessings
     sealTimer = true,      -- seal bar beside the player frame (replaces the lamp's seal button)
 }
 
@@ -169,9 +171,19 @@ handlers.UPDATE_SHAPESHIFT_FORMS = handlers.UPDATE_SHAPESHIFT_FORM
 
 -- Registered for the player only. The unit can be a hidden (secret) value in
 -- combat, so it is never compared unless it is readable.
-function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellId)
+function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, spellId)
     if not H.isSecret(unit) and unit ~= "player" then return end
     H.OnPlayerCast(spellId)
+    H.OnRezSucceeded(castGUID)
+end
+
+function handlers.UNIT_SPELLCAST_SENT(unit, target, castGUID, spellId)
+    if not H.isSecret(unit) and unit ~= "player" then return end
+    H.OnRezSent(target, castGUID, spellId)
+end
+
+function handlers.INCOMING_RESURRECT_CHANGED()
+    H.changed = true
 end
 
 local function Start()
@@ -201,7 +213,7 @@ local function Start()
     if H.Options then H.Options.Register() end
 
     for event in pairs(handlers) do
-        if event == "UNIT_SPELLCAST_SUCCEEDED" then Listen(event, "player") else Listen(event) end
+        if event == "UNIT_SPELLCAST_SUCCEEDED" or event == "UNIT_SPELLCAST_SENT" then Listen(event, "player") else Listen(event) end
     end
 
     if not HallowDB.introShown then
@@ -248,7 +260,8 @@ local HELP = {
     "/hallow buttons 4  - how many extra targets to show beside the lamp (0 to 10)",
     "/hallow warn 5  - minutes left before your blessings count as expiring",
     "/hallow aura | seal | oath | sound [on|off]  - toggle a reminder",
-    "/hallow target | sealtimer [on|off]  - target blessing button, seal bar beside your player frame",
+    "/hallow target | sealtimer | rez [on|off]  - target blessing button, seal bar, resurrect offers",
+    "/hallow reagents 10  - warn when Symbol of Kings drops to this (0 = never)",
     "/hallow rf on | off | auto  - Righteous Fury reminder (auto = tank role or recently used)",
     "/hallow greater 3 | on | off  - Greater Blessing when this many of one class need it",
     "/hallow prio warrior kings might  - your own blessing order for a class",
@@ -320,6 +333,13 @@ SlashCmdList.HALLOW = function(msg)
     elseif cmd == "aura" or cmd == "seal" or cmd == "oath" or cmd == "sound" then
         db[cmd] = OnOff(rest, db[cmd])
         Print(cmd .. " " .. (db[cmd] and "on" or "off"))
+    elseif cmd == "rez" then
+        db.rez = OnOff(rest, db.rez)
+        Print("resurrect offers " .. (db.rez and "on" or "off"))
+    elseif cmd == "reagents" then
+        local n = tonumber(rest)
+        if n then db.reagentWarn = math.max(math.floor(n), 0) end
+        Print("Symbol of Kings warning at " .. (db.reagentWarn > 0 and db.reagentWarn or "never"))
     elseif cmd == "target" or cmd == "sealtimer" then
         local key = (cmd == "target") and "targetButton" or "sealTimer"
         db[key] = OnOff(rest, db[key])

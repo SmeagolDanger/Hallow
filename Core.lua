@@ -21,6 +21,8 @@ H.snooze = {}         -- guid / "self:aura" / "class:MAGE:WISDOM" -> time the sn
 H.actions = {}
 H.byId, H.byName, H.labelToKey = {}, {}, {}
 H.char = {}           -- per-character memory (HallowCharDB once loaded)
+H.rezPending = {}     -- guid -> time our resurrect offer runs out (they may still be deciding)
+H.rezSent = {}        -- castGUID -> guid, between UNIT_SPELLCAST_SENT and _SUCCEEDED
 
 local SNOOZE_SECONDS = 15 * 60
 local OATH_WARN = 60
@@ -170,6 +172,17 @@ function H.RefreshKnown()
     H.knowsAnySeal = next(H.knownSealNames) ~= nil
     H.knowsRF = H.Knows(ns.RIGHTEOUS_FURY)
     H.knowsOath = H.Knows(ns.OATH_OF_LIGHT)
+    local rez = BestKnown(ns.REDEMPTION)
+    H.rezSpell = rez and H.SpellName(rez) or nil
+end
+
+-- Do you use Greater Blessings (so Symbol of Kings matters)?
+function H.UsesGreater()
+    if ((HallowDB and HallowDB.greaterMin) or 3) <= 0 then return false end
+    for _, k in pairs(H.known) do
+        if k.greater then return true end
+    end
+    return false
 end
 
 -- The aura / seal to cast: the one this character last used, if it still knows it.
@@ -621,10 +634,60 @@ function H.AddOath(list, now)
     end
 end
 
-local RANK = { self = 1, missing = 2, refresh = 3 }
+------------------------------------------------------------------------
+-- Resurrect: dead group members, out of combat
+------------------------------------------------------------------------
+
+-- Remember who we just resurrected, so they aren't offered again while they
+-- decide. SENT tells us the target's name, SUCCEEDED that the cast landed.
+function H.OnRezSent(target, castGUID, spellId)
+    if isSecret(target) or isSecret(castGUID) or isSecret(spellId) then return end
+    if not (target and castGUID and spellId) then return end
+    local name = H.SpellName(spellId)
+    if not name or name ~= H.rezSpell then return end
+    for guid, u in pairs(H.units) do
+        if u.name == target or (u.name and target:match("^" .. u.name:gsub("%p", "%%%0") .. "%-")) then
+            H.rezSent[castGUID] = guid
+            return
+        end
+    end
+end
+
+function H.OnRezSucceeded(castGUID)
+    if isSecret(castGUID) or not castGUID then return end
+    local guid = H.rezSent[castGUID]
+    if guid then
+        H.rezSent[castGUID] = nil
+        H.rezPending[guid] = GetTime() + ns.REZ_ACCEPT_SECONDS
+        H.changed = true
+    end
+end
+
+function H.AddRezActions(list, now)
+    if (HallowDB and HallowDB.rez == false) or not H.rezSpell then return end
+    for guid, u in pairs(H.units) do
+        local token = u.unit
+        if not u.isPlayer and token and UnitExists(token)
+            and Safe(Call(UnitIsDeadOrGhost, token))
+            and Safe(Call(UnitIsConnected, token)) ~= false
+            and not Safe(Call(UnitHasIncomingResurrection, token))
+            and not (H.rezPending[guid] and H.rezPending[guid] > now)
+            and not H.IsSnoozed("rez:" .. guid, now) then
+            list[#list + 1] = { kind = "rez", what = "rez", spell = H.rezSpell, unit = token, guid = guid,
+                name = u.name, class = u.class, role = u.role, snoozeId = "rez:" .. guid }
+        end
+    end
+end
+
+local RANK = { rez = 0, self = 1, missing = 2, refresh = 3 }
+local REZ_ROLE = { HEALER = 1, TANK = 2 }
 
 function H.CompareActions(a, b)
     if a.kind ~= b.kind then return RANK[a.kind] < RANK[b.kind] end
+    if a.kind == "rez" then
+        local ra, rb = REZ_ROLE[a.role] or 3, REZ_ROLE[b.role] or 3
+        if ra ~= rb then return ra < rb end
+    end
     if a.isPlayer ~= b.isPlayer then return a.isPlayer and true or false end
     if (a.expires or 0) ~= (b.expires or 0) then return (a.expires or 0) < (b.expires or 0) end
     return (a.name or "") < (b.name or "")
@@ -648,6 +711,7 @@ function H.BuildActions(now)
         if a.snoozeId ~= a.guid and H.IsSnoozed(a.snoozeId, now) then table.remove(list, i) end
     end
     H.AddOath(list, now)
+    H.AddRezActions(list, now)
     table.sort(list, H.CompareActions)
     return list
 end
@@ -721,16 +785,32 @@ function H.TargetAction(now)
         return { kind = kind, key = key, spell = k.single, greater = false, unit = "target", guid = u.guid,
             name = u.name, class = u.class, expires = expires, snoozeId = u.guid, target = u }
     end
-    local m = u.mine
-    if m then
-        if m.expires > 0 and (m.expires - now) <= WarnFor(m, warn) then return act("refresh", m.key, m.expires) end
-        return nil
-    end
+    -- The first blessing in their class order that no other paladin has given them.
+    local best
     for _, key in ipairs(H.PriorityFor(u)) do
-        if ns.BLESSINGS[key] and not OthersHave(u, key) then
-            local a = act("missing", key)
-            if a then return a end
+        if ns.BLESSINGS[key] and not OthersHave(u, key) and H.known[key] and H.known[key].single then
+            best = key
+            break
         end
     end
-    return nil
+    local m = u.mine
+    if m then
+        -- You can only have one blessing on someone. If yours is the right one,
+        -- just keep it up; if a better one is free (or another paladin has
+        -- already given the same as yours), offer to swap.
+        if m.key == best or not best then
+            local useful = false
+            for _, key in ipairs(H.PriorityFor(u)) do
+                if key == m.key then useful = true break end
+            end
+            if useful and m.expires > 0 and (m.expires - now) <= WarnFor(m, warn) then
+                return act("refresh", m.key, m.expires)
+            end
+            return nil
+        end
+        local a = act("upgrade", best)
+        if a then a.replaces = m.key end
+        return a
+    end
+    return best and act("missing", best) or nil
 end

@@ -56,6 +56,10 @@ local function ShowTargetTooltip(b)
     local who = UI.Colored(a.name, a.class)
     if a.kind == "refresh" then
         tt:AddLine(format("Yours on %s ends in %s.", who, UI.FormatTime((a.expires or now) - now)), 1, 1, 1, true)
+    elseif a.kind == "upgrade" then
+        local yours = a.replaces and ns.BLESSINGS[a.replaces] and ns.BLESSINGS[a.replaces].label or "blessing"
+        tt:AddLine(format("Replaces your %s on %s: %s comes first for them, and nobody else has given it.",
+            yours, who, UI.ShortSpell(a)), 1, 1, 1, true)
     else
         tt:AddLine("Missing on " .. who .. ".", 1, 1, 1, true)
     end
@@ -165,6 +169,9 @@ function UF.UpdateTargetVisuals(now)
     local status
     if a.kind == "refresh" and a.expires and a.expires > 0 then
         status = "|cffffd100" .. UI.FormatTime(a.expires - now) .. " left|r"
+    elseif a.kind == "upgrade" and inRange then
+        local yours = a.replaces and ns.BLESSINGS[a.replaces] and ns.BLESSINGS[a.replaces].label or "yours"
+        status = "|cff9d9d9dreplaces your " .. yours .. "|r"
     else
         status = inRange and "|cff9d9d9dno blessing from you|r" or "|cffff5050out of range|r"
     end
