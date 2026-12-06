@@ -217,18 +217,21 @@ local function Headline(a, now)
     return "Missing on " .. who .. "."
 end
 
-local function Hints(tt, isLamp)
+local function Hints(tt, isLamp, action)
     tt:AddLine(" ")
+    local right = (action and H.IsDismissable(action.snoozeId))
+        and "Right-click: stop reminding me until I cast it again."
+        or "Right-click: snooze 15 min."
     if isLamp then
         local key = GetBindingKey and GetBindingKey("CLICK HallowLamp:LeftButton")
         if key then
-            tt:AddLine("Click or press " .. key .. " to cast it. Right-click: snooze 15 min.", 0.6, 0.6, 0.6, true)
+            tt:AddLine("Click or press " .. key .. " to cast it. " .. right, 0.6, 0.6, 0.6, true)
         else
-            tt:AddLine("Click to cast it. Right-click: snooze 15 min.", 0.6, 0.6, 0.6, true)
+            tt:AddLine("Click to cast it. " .. right, 0.6, 0.6, 0.6, true)
             tt:AddLine("Tip: bind a key in Key Bindings > AddOns > Hallow.", 0.6, 0.6, 0.6, true)
         end
     else
-        tt:AddLine("Click to cast. Right-click: snooze 15 min.", 0.6, 0.6, 0.6, true)
+        tt:AddLine("Click to cast. " .. right, 0.6, 0.6, 0.6, true)
     end
     if isLamp and not HallowDB.locked then
         tt:AddLine("Drag to move. Hover for the gear to open settings.", 0.6, 0.6, 0.6, true)
@@ -257,7 +260,7 @@ function UI.ShowActionTooltip(b)
         tt:AddLine("Has: " .. BlessingSummary(u, now), 0.8, 0.8, 0.8, true)
     end
     if not H.InRange(a.spell, a.unit) then tt:AddLine("Out of range.", 1, 0.3, 0.3) end
-    Hints(tt, b == UI.lamp)
+    Hints(tt, b == UI.lamp, a)
     tt:Show()
 end
 

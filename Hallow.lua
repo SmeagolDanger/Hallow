@@ -15,7 +15,7 @@ H.DEFAULTS = {
     locked = false,        -- false: drag the lamp to move it (clicks still cast)
     warnMinutes = 5,       -- refresh your blessings when this much is left
     aura = true,           -- remind when no aura is on
-    rf = "auto",           -- Righteous Fury: on / off / auto (tank role or recently used)
+    rf = "auto",           -- Righteous Fury: on / off / auto (when you're the group's tank)
     seal = true,           -- seal light (lights up in combat or with an enemy targeted)
     oath = true,           -- Oath of Light (Holy talent)
     greaterMin = 3,        -- use a Greater Blessing when this many of one class need it (0 = never)
@@ -262,7 +262,7 @@ local HELP = {
     "/hallow aura | seal | oath | sound [on|off]  - toggle a reminder",
     "/hallow target | sealtimer | rez [on|off]  - target blessing button, seal bar, resurrect offers",
     "/hallow reagents 10  - warn when Symbol of Kings drops to this (0 = never)",
-    "/hallow rf on | off | auto  - Righteous Fury reminder (auto = tank role or recently used)",
+    "/hallow rf on | off | auto  - Righteous Fury reminder (auto = when you're the group's tank)",
     "/hallow greater 3 | on | off  - Greater Blessing when this many of one class need it",
     "/hallow prio warrior kings might  - your own blessing order for a class",
     "/hallow prio warrior reset  - back to the default order",

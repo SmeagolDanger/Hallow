@@ -143,8 +143,9 @@ function O.Register()
     Choice("HALLOW_RF", "Righteous Fury", D.rf,
         function() return HallowDB.rf or "auto" end,
         function(v) HallowDB.rf = v end,
-        { { "auto", "When tanking or recently used" }, { "on", "Always" }, { "off", "Never" } })
-    Check("oath", "Oath of Light", "Holy talent: keeps it on your last Oath target or the group's tank.")
+        { { "auto", "When you're the group's tank" }, { "on", "Always" }, { "off", "Never" } },
+        "\"When you're the group's tank\" uses the role the game gives you. Right-click the reminder to dismiss it until you cast Righteous Fury again.")
+    Check("oath", "Oath of Light", "Holy talent. Warns before your Oath runs out, and suggests a new one on your last Oath target or the tank when you're the group's healer.")
     Check("rez", "Resurrect dead group members",
         "Out of combat, the lantern offers Redemption on dead group members, healers first. "
             .. "It skips anyone already being resurrected, and anyone you just resurrected while they decide.")

@@ -26,7 +26,10 @@ H.rezSent = {}        -- castGUID -> guid, between UNIT_SPELLCAST_SENT and _SUCC
 
 local SNOOZE_SECONDS = 15 * 60
 local OATH_WARN = 60
-local RF_MEMORY = 40 * 60    -- "auto" mode keeps the RF reminder this long after last seeing RF
+-- Reminders for your own optional buffs that you dismissed (right-click).
+-- They stay quiet until you cast that spell again.
+H.dismissed = {}           -- "self:aura" / "self:rf" / "oath" -> true
+local CAST_CLEARS = { aura = "self:aura", rf = "self:rf", oath = "oath" }
 
 ------------------------------------------------------------------------
 -- Small safe wrappers around client API
@@ -342,7 +345,11 @@ function H.ScanUnit(u, restricted)
     local blessings, mine, oath, me = H.ParseBuffs(auras, u.isPlayer)
     u.blessings, u.mine, u.oath = blessings, mine, oath
     u.scanned, u.dirty = true, false
-    if oath then H.char.lastOath = u.guid end
+    if oath then
+        H.char.lastOath = u.guid
+        if not u.hadOath then H.dismissed.oath = nil end      -- you put a new Oath up
+    end
+    u.hadOath = oath ~= nil
     if me then H.ApplySelf(me) end
     H.changed = true
     return true
@@ -350,10 +357,12 @@ end
 
 function H.ApplySelf(me)
     local s = H.self
+    -- A buff that has just come back up means you cast it again: listen to its reminder again.
+    if me.rf and not s.rf then H.dismissed["self:rf"] = nil end
+    if me.aura and not s.aura then H.dismissed["self:aura"] = nil end
     s.aura, s.seal, s.rf, s.stale = me.aura, me.seal, me.rf, false
     if me.aura and H.knownAuraNames[me.aura.name] then H.char.lastAura = me.aura.name end
     if me.seal and H.knownSealNames[me.seal.name] then H.char.lastSeal = me.seal.name end
-    if me.rf then H.lastRFSeen = GetTime() end
 end
 
 -- Some casts can be seen even when auras are hidden (if the spell ID isn't secret).
@@ -365,6 +374,7 @@ function H.OnPlayerCast(spellId)
     local e = H.Classify(spellId, name)
     if not e then return end
     local now = GetTime()
+    if CAST_CLEARS[e.kind] then H.dismissed[CAST_CLEARS[e.kind]] = nil end
     if e.kind == "seal" then
         H.self.seal = { name = name, expires = now + 30, duration = 30, predicted = true }
         if name and H.knownSealNames[name] then H.char.lastSeal = name end
@@ -373,7 +383,6 @@ function H.OnPlayerCast(spellId)
         if name and H.knownAuraNames[name] then H.char.lastAura = name end
     elseif e.kind == "rf" then
         H.self.rf = { expires = now + 1800, duration = 1800, predicted = true }
-        H.lastRFSeen = now
     end
     H.changed = true
 end
@@ -444,14 +453,27 @@ function H.Eligible(u)
 end
 
 function H.IsSnoozed(id, now)
+    if id and H.dismissed[id] then return true end
     local t = id and H.snooze[id]
     if t and t > now then return true end
     if id then H.snooze[id] = nil end
     return false
 end
 
+-- Right-click: your own buffs (aura, Righteous Fury, Oath) go quiet until you
+-- cast them again; everything else is snoozed for 15 minutes.
+function H.IsDismissable(id)
+    return id == "self:aura" or id == "self:rf" or id == "oath"
+end
+
 function H.Snooze(id)
-    if id then H.snooze[id] = GetTime() + SNOOZE_SECONDS; H.changed = true end
+    if not id then return end
+    if H.IsDismissable(id) then
+        H.dismissed[id] = true
+    else
+        H.snooze[id] = GetTime() + SNOOZE_SECONDS
+    end
+    H.changed = true
 end
 
 -- How long before expiry a buff counts as "running out". Never more than a
@@ -568,12 +590,12 @@ function H.AuraActive()
     return (tonumber(form) or 0) > 0
 end
 
+-- "auto": only when the game has you down as the group's tank.
 function H.WantsRF(now)
     local mode = HallowDB and HallowDB.rf or "auto"
     if mode == "on" then return true end
     if mode == "off" then return false end
-    if Safe(Call(UnitGroupRolesAssigned, "player")) == "TANK" then return true end
-    return H.lastRFSeen ~= nil and (now - H.lastRFSeen) < RF_MEMORY
+    return Safe(Call(UnitGroupRolesAssigned, "player")) == "TANK"
 end
 
 local function SelfAction(what, spell, expires)
@@ -617,9 +639,8 @@ function H.AddOath(list, now)
         end
         return
     end
-    local count = 0
-    for _ in pairs(H.units) do count = count + 1 end
-    if count < 2 then return end
+    -- Starting a new Oath is only suggested when you're the group's healer.
+    if Safe(Call(UnitGroupRolesAssigned, "player")) ~= "HEALER" then return end
     local target = H.char.lastOath and H.units[H.char.lastOath]
     if not (target and H.Eligible(target) and not target.isPlayer) then
         target = nil

@@ -11,8 +11,8 @@ The lantern stays dim while everything is covered. When something needs casting,
 - **Greater Blessings.** At level 52+ with Symbol of Kings, it swaps several casts on one class for a single Greater Blessing. It never suggests one that would wipe a different blessing you gave someone else in that class.
 - **Your own buffs:**
   - your aura (it remembers the one you last used)
-  - Righteous Fury, when you're tanking or have used it recently
-  - Oath of Light, if you have the Holy talent
+  - Righteous Fury, when you're the group's tank (or always, if you choose)
+  - Oath of Light, if you have the Holy talent and you're the group's healer
 - **One click per cast.** The lantern always holds the next cast. The rest of the queue sits beside it as small icons with names, and you can click any of them.
 - **Bless people you meet.** Target a friendly player outside your group, and a button above their target frame offers a blessing. Click it, or bind a key, to buff them as you run past. It skips whatever they already have and offers the next blessing in their class's order. If your own blessing on them isn't the best choice, it offers to swap it. It steps aside during combat.
 - **Seal bar.** A bar the size of your health and mana bars sits just right of your player frame. It drains as your seal runs out and turns red with "No seal" when you're fighting, or have an enemy targeted, without one. Click it to cast your seal.
@@ -24,7 +24,7 @@ The lantern stays dim while everything is covered. When something needs casting,
 ## How to use it
 
 - **Left-click** the lantern or an icon to cast that buff.
-- **Right-click** to snooze that suggestion for 15 minutes.
+- **Right-click** to snooze a blessing for 15 minutes. On a reminder for one of your own buffs (aura, Righteous Fury, Oath of Light), right-click dismisses it until you cast that spell again.
 - **Drag** the lantern to move everything. You can lock it in settings.
 - **Hover** the lantern and click the small gear to open settings.
 - **Bind keys** under Key Bindings > AddOns > Hallow: "cast next", "bless your target" and "cast your seal".

@@ -275,14 +275,19 @@ do
         m.AddUnit("party1", { name = "Bigtank", class = "WARRIOR", role = "TANK", auras = { { id = 19835, mine = true, left = 3000 } } })
     end)
     local a = actions(ns)
-    check(a[1] == "self:Righteous Fury>Me", "RF reminder for a tank, got " .. tostring(a[1]))
-    check(has(a, "missing:Oath of Light>Bigtank"), "Oath of Light on the other tank")
+    check(a[1] == "self:Righteous Fury>Me", "RF reminder when you're the tank, got " .. tostring(a[1]))
+    check(not has(a, "missing:Oath of Light>Bigtank"), "no new Oath suggested when you're not the healer")
     M.units.player.auras[3] = { id = 25780, mine = true, left = 200, dur = 1800 }
-    M.units.party1.auras[2] = { id = 1328548, mine = true, left = 300, dur = 300 }
-    fire(ns, "UNIT_AURA", "player"); fire(ns, "UNIT_AURA", "party1"); tick(ns)
+    fire(ns, "UNIT_AURA", "player"); tick(ns)
+    check(has(actions(ns), "self:Righteous Fury>Me"), "RF refresh when under 5 min")
+    -- as the healer: Oath of Light on the tank
+    M.units.player.role = "HEALER"
     a = actions(ns)
-    check(has(a, "self:Righteous Fury>Me"), "RF refresh when under 5 min")
-    check(not has(a, "missing:Oath of Light>Bigtank"), "Oath up")
+    check(not has(a, "self:Righteous Fury>Me"), "no RF reminder when you're not the tank")
+    check(has(a, "missing:Oath of Light>Bigtank"), "healer: Oath of Light on the tank")
+    M.units.party1.auras[2] = { id = 1328548, mine = true, left = 300, dur = 300 }
+    fire(ns, "UNIT_AURA", "party1"); tick(ns)
+    check(not has(actions(ns), "missing:Oath of Light>Bigtank"), "Oath up")
     M.now = M.now + 250
     check(has(actions(ns), "refresh:Oath of Light>Bigtank"), "Oath refresh under 60s")
 end
@@ -856,6 +861,56 @@ do
         m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } }))
     end)
     check(not ns2.UI.lamp.reagent.shown, "no Greater Blessings trained: no badge")
+end
+
+------------------------------------------------------------------------
+print("23. reminders you don't want go away")
+do
+    local ns = boot(function(m)
+        m.Know(LOW); m.Know({ 1328548 })
+        m.AddUnit("player", paladin({ auras = { DEVO, MIGHT_ON_ME } }))
+        m.AddUnit("party1", { name = "Tanky", class = "WARRIOR", role = "TANK", auras = { { id = 19835, mine = true, left = 3000 } } })
+    end)
+    -- you cast Righteous Fury once, not as the tank: no nagging, running out or after
+    fire(ns, "UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 25780)
+    M.units.player.auras[3] = { id = 25780, mine = true, left = 1800, dur = 1800 }
+    fire(ns, "UNIT_AURA", "player"); tick(ns)
+    check(not has(actions(ns), "self:Righteous Fury>Me"), "RF up, not tanking: quiet")
+    M.units.player.auras[3] = { id = 25780, mine = true, left = 100, dur = 1800 }
+    fire(ns, "UNIT_AURA", "player"); tick(ns)
+    check(not has(actions(ns), "self:Righteous Fury>Me"), "RF running out, not tanking: quiet")
+    M.units.player.auras[3] = nil
+    fire(ns, "UNIT_AURA", "player"); tick(ns, 60)
+    check(not has(actions(ns), "self:Righteous Fury>Me"), "RF gone, not tanking: quiet")
+    -- a used Oath you let lapse doesn't come back unless you're the healer
+    M.units.party1.auras[2] = { id = 1328548, mine = true, left = 300, dur = 300 }
+    fire(ns, "UNIT_AURA", "party1"); tick(ns)
+    M.units.party1.auras[2] = nil
+    fire(ns, "UNIT_AURA", "party1"); tick(ns, 2)
+    check(not has(actions(ns), "missing:Oath of Light>Tanky"), "lapsed Oath, not the healer: quiet")
+
+    -- as the tank, right-click dismisses RF until you cast it again
+    M.units.player.role = "TANK"
+    tick(ns)
+    local lamp = ns.UI.lamp
+    check(lamp.attrs.spell1 == "Righteous Fury", "tank without RF: lamp offers it")
+    lamp:GetScript("OnEnter")(lamp)
+    check(table.concat(GameTooltip.lines, "\n"):find("until I cast it again", 1, true), "tooltip says right-click dismisses")
+    lamp:Click("RightButton", false); tick(ns, 0.2)
+    check(not has(actions(ns), "self:Righteous Fury>Me"), "dismissed")
+    tick(ns, 20 * 60)
+    check(not has(actions(ns), "self:Righteous Fury>Me"), "still quiet 20 minutes later (not a 15 min snooze)")
+    fire(ns, "UNIT_SPELLCAST_SUCCEEDED", "player", "c2", 25780)
+    M.units.player.auras[3] = { id = 25780, mine = true, left = 100, dur = 1800 }
+    fire(ns, "UNIT_AURA", "player"); tick(ns)
+    check(has(actions(ns), "self:Righteous Fury>Me"), "cast it again: reminders are back")
+
+    -- blessings on people are still a 15 minute snooze
+    M.units.party1.auras = {}
+    fire(ns, "UNIT_AURA", "party1"); tick(ns)
+    check(has(actions(ns), "missing:Blessing of Might>Tanky") or has(actions(ns), "missing:Blessing of Kings>Tanky"), "tank needs a blessing")
+    ns.Snooze(M.units.party1.guid)
+    check(not ns.dismissed[M.units.party1.guid] and ns.snooze[M.units.party1.guid], "blessing snooze is timed")
 end
 
 print(string.format("\n%d passed, %d failed", passed, failed))

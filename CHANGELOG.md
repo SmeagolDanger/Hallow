@@ -1,5 +1,11 @@
 # Hallow
 
+## 0.5.1
+
+- Righteous Fury reminders (the default "auto" setting) now only appear when the game has you down as the group's tank. Using RF once no longer keeps the lantern lit for 40 minutes.
+- Oath of Light only suggests a new Oath when you're the group's healer. The "about to run out" warning for an Oath that's up stays.
+- Right-clicking one of your own buff reminders (aura, Righteous Fury, Oath of Light) dismisses it until you cast that spell again. Blessings on other people still snooze for 15 minutes.
+
 ## 0.5.0
 
 - Resurrect: out of combat, the lantern offers Redemption on dead group members, healers first, then tanks. It skips anyone already being resurrected, and anyone you just resurrected while they decide (60 seconds).
